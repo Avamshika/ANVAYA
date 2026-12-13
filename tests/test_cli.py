@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import Mock, patch
 
+from assistant import AssistantResponse
 from app.cli import run_cli
 from tools.windows.executor import ExecutionResult, ExecutionStatus
 
@@ -58,6 +59,21 @@ class CliTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         assistant.handle_command.assert_not_called()
         self.assertIn("Goodbye.", output.getvalue())
+
+    def test_displays_greeting_response(self) -> None:
+        assistant = Mock()
+        assistant.handle_command.return_value = AssistantResponse(
+            kind="greeting", message="Hello! How can I help you?"
+        )
+        output = StringIO()
+
+        with (
+            patch("builtins.input", side_effect=["hello", "quit"]),
+            redirect_stdout(output),
+        ):
+            run_cli(assistant)
+
+        self.assertIn("Response: Hello! How can I help you?", output.getvalue())
 
 
 if __name__ == "__main__":

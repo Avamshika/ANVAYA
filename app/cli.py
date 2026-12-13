@@ -1,6 +1,6 @@
 """Minimal interactive terminal interface for ANVAYA."""
 
-from assistant import Assistant
+from assistant import Assistant, AssistantResponse
 
 
 def run_cli(assistant: Assistant | None = None) -> int:
@@ -21,6 +21,9 @@ def run_cli(assistant: Assistant | None = None) -> int:
                 continue
 
             result = active_assistant.handle_command(cleaned_command)
+            if isinstance(result, AssistantResponse):
+                print(f"Response: {result.message}")
+                continue
             print(f"Result: {result.status.value}")
             if result.planned_action:
                 print(f"Planned action: {result.planned_action}")
