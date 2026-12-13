@@ -111,9 +111,27 @@ class WindowsActionExecutorTests(unittest.TestCase):
         self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
         popen_mock.assert_not_called()
 
-    def test_live_mode_is_blocked_on_windows_until_safety_confirmation_exists(self) -> None:
+    def test_live_mode_launches_fixed_notepad_path_on_native_windows(self) -> None:
         executor = WindowsActionExecutor(dry_run=False)
         with patch.object(subprocess, "Popen") as popen_mock:
+            with patch("tools.windows.executor.os.name", "nt"):
+                result = executor.execute(
+                    IntentResult(
+                        intent=IntentType.OPEN_APPLICATION,
+                        parameters={"application": "notepad"},
+                    )
+                )
+
+        self.assertEqual(result.status, ExecutionStatus.STARTED)
+        self.assertEqual(result.planned_action, "Open Windows Notepad (notepad.exe)")
+        popen_mock.assert_called_once_with([NOTEPAD_EXECUTABLE_PATH], shell=False)
+
+    def test_live_mode_stays_dry_run_on_posix_and_wsl(self) -> None:
+        executor = WindowsActionExecutor(dry_run=False)
+        with (
+            patch("tools.windows.executor.os.name", "posix"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
             result = executor.execute(
                 IntentResult(
                     intent=IntentType.OPEN_APPLICATION,
@@ -122,15 +140,14 @@ class WindowsActionExecutorTests(unittest.TestCase):
             )
 
         self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
-        self.assertEqual(
-            result.message,
-            "Dry run only; no application was opened.",
-        )
         popen_mock.assert_not_called()
 
     def test_calculator_remains_dry_run_even_in_live_mode(self) -> None:
         executor = WindowsActionExecutor(dry_run=False)
-        with patch.object(subprocess, "Popen") as popen_mock:
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
             result = executor.execute(
                 IntentResult(
                     intent=IntentType.OPEN_APPLICATION,
@@ -140,6 +157,60 @@ class WindowsActionExecutorTests(unittest.TestCase):
 
         self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
         popen_mock.assert_not_called()
+
+    def test_sensitive_and_other_intents_remain_dry_run_on_native_windows(self) -> None:
+        executor = WindowsActionExecutor(dry_run=False)
+        intents = (
+            IntentType.LOCK_PC,
+            IntentType.INCREASE_VOLUME,
+            IntentType.DECREASE_VOLUME,
+            IntentType.TELL_TIME,
+        )
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
+            results = [
+                executor.execute(IntentResult(intent=intent)) for intent in intents
+            ]
+
+        self.assertTrue(
+            all(result.status == ExecutionStatus.DRY_RUN for result in results)
+        )
+        popen_mock.assert_not_called()
+
+    def test_live_mode_denies_unknown_applications_on_native_windows(self) -> None:
+        executor = WindowsActionExecutor(dry_run=False)
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
+            result = executor.execute(
+                IntentResult(
+                    intent=IntentType.OPEN_APPLICATION,
+                    parameters={"application": r"C:\Windows\System32\notepad.exe"},
+                )
+            )
+
+        self.assertEqual(result.status, ExecutionStatus.DENIED)
+        popen_mock.assert_not_called()
+
+    def test_notepad_launch_os_error_returns_safe_failure(self) -> None:
+        executor = WindowsActionExecutor(dry_run=False)
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen", side_effect=OSError("system details")),
+        ):
+            result = executor.execute(
+                IntentResult(
+                    intent=IntentType.OPEN_APPLICATION,
+                    parameters={"application": "notepad"},
+                )
+            )
+
+        self.assertEqual(result.status, ExecutionStatus.FAILED)
+        self.assertEqual(result.message, "Could not start the allowlisted application.")
+        self.assertNotIn("system details", result.message)
 
     def test_result_is_structured(self) -> None:
         result = self.executor.execute(IntentResult(intent=IntentType.TELL_TIME))

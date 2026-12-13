@@ -47,13 +47,44 @@ class AssistantIntegrationTests(unittest.TestCase):
         run_mock.assert_not_called()
         popen_mock.assert_not_called()
 
-    def test_explicit_live_mode_cannot_launch_notepad(self) -> None:
+    def test_explicit_live_mode_launches_notepad_only_on_native_windows(self) -> None:
         assistant = Assistant(dry_run=False)
-        with patch.object(subprocess, "Popen") as popen_mock:
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
+            result = assistant.handle_command("open Notepad")
+
+        self.assertEqual(result.status, ExecutionStatus.STARTED)
+        self.assertEqual(result.planned_action, "Open Windows Notepad (notepad.exe)")
+        popen_mock.assert_called_once_with(
+            [r"C:\Windows\System32\notepad.exe"], shell=False
+        )
+
+    def test_explicit_live_mode_stays_dry_run_on_posix(self) -> None:
+        assistant = Assistant(dry_run=False)
+        with (
+            patch("tools.windows.executor.os.name", "posix"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
             result = assistant.handle_command("open Notepad")
 
         self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
-        self.assertEqual(result.planned_action, "Open Windows Notepad (notepad.exe)")
+        popen_mock.assert_not_called()
+
+    def test_explicit_live_mode_does_not_execute_sensitive_actions(self) -> None:
+        assistant = Assistant(dry_run=False)
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
+            result = assistant.handle_command("lock pc")
+
+        self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
+        self.assertEqual(
+            result.planned_action,
+            "Request that Windows lock the workstation",
+        )
         popen_mock.assert_not_called()
 
 

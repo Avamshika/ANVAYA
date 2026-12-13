@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 from enum import Enum
+import os
+import subprocess
+
 from assistant.router import IntentResult, IntentType
 
 from .application_allowlist import APPLICATION_ALLOWLIST, ApplicationTarget
@@ -27,10 +30,10 @@ class ExecutionResult:
 
 
 class WindowsActionExecutor:
-    """Plan Windows actions without performing them."""
+    """Plan actions, with opt-in launching for fixed apps on native Windows."""
 
     def __init__(self, dry_run: bool = True) -> None:
-        """Create an executor; live execution remains disabled."""
+        """Create an executor; dry-run mode is enabled by default."""
         self.dry_run = dry_run
 
     _STATIC_ACTIONS = {
@@ -41,7 +44,7 @@ class WindowsActionExecutor:
     }
 
     def execute(self, intent_result: IntentResult) -> ExecutionResult:
-        """Return a dry-run plan, denial, or unsupported result."""
+        """Return a plan or launch only a fixed allowlisted app when enabled."""
         if not isinstance(intent_result, IntentResult):
             raise TypeError("intent_result must be an IntentResult instance")
 
@@ -77,9 +80,27 @@ class WindowsActionExecutor:
                 message="Application request denied; application is not allowlisted.",
             )
 
-        # Live execution is intentionally blocked until an explicit safety
-        # confirmation mechanism is designed and implemented.
-        return self._dry_run_application(target)
+        if (
+            self.dry_run
+            or os.name != "nt"
+            or target.executable_path is None
+        ):
+            return self._dry_run_application(target)
+
+        try:
+            subprocess.Popen([target.executable_path], shell=False)
+        except OSError:
+            return ExecutionResult(
+                status=ExecutionStatus.FAILED,
+                message="Could not start the allowlisted application.",
+                planned_action=target.display_name,
+            )
+
+        return ExecutionResult(
+            status=ExecutionStatus.STARTED,
+            message="The allowlisted application launch was started.",
+            planned_action=target.display_name,
+        )
 
     @staticmethod
     def _dry_run_application(target: ApplicationTarget) -> ExecutionResult:
