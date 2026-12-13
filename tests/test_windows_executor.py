@@ -3,9 +3,13 @@
 import subprocess
 import unittest
 from unittest.mock import patch
+from pathlib import PureWindowsPath
 
 from assistant.router import IntentResult, IntentType
-from tools.windows.application_allowlist import APPLICATION_ALLOWLIST
+from tools.windows.application_allowlist import (
+    APPLICATION_ALLOWLIST,
+    NOTEPAD_EXECUTABLE_PATH,
+)
 from tools.windows.executor import (
     ExecutionResult,
     ExecutionStatus,
@@ -19,6 +23,12 @@ class WindowsActionExecutorTests(unittest.TestCase):
 
     def test_allowlist_contains_only_notepad_and_calculator(self) -> None:
         self.assertEqual(set(APPLICATION_ALLOWLIST), {"notepad", "calculator"})
+        self.assertTrue(PureWindowsPath(NOTEPAD_EXECUTABLE_PATH).is_absolute())
+        self.assertEqual(
+            APPLICATION_ALLOWLIST["notepad"].executable_path,
+            NOTEPAD_EXECUTABLE_PATH,
+        )
+        self.assertIsNone(APPLICATION_ALLOWLIST["calculator"].executable_path)
 
     def test_allowlisted_applications_return_dry_run_plans(self) -> None:
         cases = (
@@ -83,14 +93,52 @@ class WindowsActionExecutorTests(unittest.TestCase):
             IntentResult(intent=IntentType.INCREASE_VOLUME),
         )
 
-        with (
-            patch.object(subprocess, "run") as run_mock,
-            patch.object(subprocess, "Popen") as popen_mock,
-        ):
+        with patch.object(subprocess, "Popen") as popen_mock:
             results = [self.executor.execute(item) for item in intent_results]
 
         self.assertTrue(all(r.status == ExecutionStatus.DRY_RUN for r in results))
-        run_mock.assert_not_called()
+        popen_mock.assert_not_called()
+
+    def test_default_mode_is_dry_run(self) -> None:
+        with patch.object(subprocess, "Popen") as popen_mock:
+            result = self.executor.execute(
+                IntentResult(
+                    intent=IntentType.OPEN_APPLICATION,
+                    parameters={"application": "notepad"},
+                )
+            )
+
+        self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
+        popen_mock.assert_not_called()
+
+    def test_live_mode_is_blocked_on_windows_until_safety_confirmation_exists(self) -> None:
+        executor = WindowsActionExecutor(dry_run=False)
+        with patch.object(subprocess, "Popen") as popen_mock:
+            result = executor.execute(
+                IntentResult(
+                    intent=IntentType.OPEN_APPLICATION,
+                    parameters={"application": "notepad"},
+                )
+            )
+
+        self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
+        self.assertEqual(
+            result.message,
+            "Dry run only; no application was opened.",
+        )
+        popen_mock.assert_not_called()
+
+    def test_calculator_remains_dry_run_even_in_live_mode(self) -> None:
+        executor = WindowsActionExecutor(dry_run=False)
+        with patch.object(subprocess, "Popen") as popen_mock:
+            result = executor.execute(
+                IntentResult(
+                    intent=IntentType.OPEN_APPLICATION,
+                    parameters={"application": "calculator"},
+                )
+            )
+
+        self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
         popen_mock.assert_not_called()
 
     def test_result_is_structured(self) -> None:

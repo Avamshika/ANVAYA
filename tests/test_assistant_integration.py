@@ -47,6 +47,15 @@ class AssistantIntegrationTests(unittest.TestCase):
         run_mock.assert_not_called()
         popen_mock.assert_not_called()
 
+    def test_explicit_live_mode_cannot_launch_notepad(self) -> None:
+        assistant = Assistant(dry_run=False)
+        with patch.object(subprocess, "Popen") as popen_mock:
+            result = assistant.handle_command("open Notepad")
+
+        self.assertEqual(result.status, ExecutionStatus.DRY_RUN)
+        self.assertEqual(result.planned_action, "Open Windows Notepad (notepad.exe)")
+        popen_mock.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

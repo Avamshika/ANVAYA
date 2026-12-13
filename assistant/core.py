@@ -17,9 +17,9 @@ class AssistantResponse:
 class Assistant:
     """Represent the assistant while its capabilities are being built."""
 
-    def __init__(self) -> None:
+    def __init__(self, dry_run: bool = True) -> None:
         self._intent_router = IntentRouter()
-        self._windows_executor = WindowsActionExecutor()
+        self._windows_executor = WindowsActionExecutor(dry_run=dry_run)
 
     def status_message(self) -> str:
         """Describe the currently available assistant capability."""

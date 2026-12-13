@@ -2,10 +2,9 @@
 
 from dataclasses import dataclass
 from enum import Enum
-
 from assistant.router import IntentResult, IntentType
 
-from .application_allowlist import APPLICATION_ALLOWLIST
+from .application_allowlist import APPLICATION_ALLOWLIST, ApplicationTarget
 
 
 class ExecutionStatus(str, Enum):
@@ -14,6 +13,8 @@ class ExecutionStatus(str, Enum):
     DRY_RUN = "dry_run"
     DENIED = "denied"
     UNSUPPORTED = "unsupported"
+    STARTED = "started"
+    FAILED = "failed"
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,11 @@ class ExecutionResult:
 
 
 class WindowsActionExecutor:
-    """Describe approved actions without invoking Windows or a process."""
+    """Plan Windows actions without performing them."""
+
+    def __init__(self, dry_run: bool = True) -> None:
+        """Create an executor; live execution remains disabled."""
+        self.dry_run = dry_run
 
     _STATIC_ACTIONS = {
         IntentType.INCREASE_VOLUME: "Increase system volume by one step",
@@ -56,8 +61,7 @@ class WindowsActionExecutor:
             planned_action=action,
         )
 
-    @staticmethod
-    def _plan_application(intent_result: IntentResult) -> ExecutionResult:
+    def _plan_application(self, intent_result: IntentResult) -> ExecutionResult:
         """Resolve only an exact allowlisted application name."""
         application = intent_result.parameters.get("application")
         if not isinstance(application, str):
@@ -66,15 +70,22 @@ class WindowsActionExecutor:
                 message="Application request denied; name is missing or invalid.",
             )
 
-        action = APPLICATION_ALLOWLIST.get(application.strip().casefold())
-        if action is None:
+        target = APPLICATION_ALLOWLIST.get(application.strip().casefold())
+        if target is None:
             return ExecutionResult(
                 status=ExecutionStatus.DENIED,
                 message="Application request denied; application is not allowlisted.",
             )
 
+        # Live execution is intentionally blocked until an explicit safety
+        # confirmation mechanism is designed and implemented.
+        return self._dry_run_application(target)
+
+    @staticmethod
+    def _dry_run_application(target: ApplicationTarget) -> ExecutionResult:
+        """Describe an application request without launching it."""
         return ExecutionResult(
             status=ExecutionStatus.DRY_RUN,
             message="Dry run only; no application was opened.",
-            planned_action=action,
+            planned_action=target.display_name,
         )
