@@ -150,6 +150,22 @@ class IntentRouterTests(unittest.TestCase):
                 self.assertEqual(result.intent, IntentType.OPEN_APPLICATION)
                 self.assertEqual(result.parameters["application"], application)
 
+    def test_recognizes_telugu_english_application_open_variations(self) -> None:
+        examples = (
+            ("Notepad open chey", "Notepad"),
+            ("Notepad teruvu", "Notepad"),
+            ("Notepad kholo", "Notepad"),
+            ("Calculator open chey", "Calculator"),
+            ("Calculator teruvu", "Calculator"),
+            ("NOTEPAD TERUVU!", "NOTEPAD"),
+            ("calculator KHOLO?", "calculator"),
+        )
+        for command, application in examples:
+            with self.subTest(command=command):
+                result = self.router.route(command)
+                self.assertEqual(result.intent, IntentType.OPEN_APPLICATION)
+                self.assertEqual(result.parameters, {"application": application})
+
     def test_recognizes_requested_natural_command_variations(self) -> None:
         examples = (
             ("Notepad open chey", IntentType.OPEN_APPLICATION, "Notepad"),

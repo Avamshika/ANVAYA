@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from assistant import Assistant
+from tools.windows.application_allowlist import NOTEPAD_EXECUTABLE_PATH
 from tools.windows.executor import ExecutionStatus
 
 
@@ -86,6 +87,33 @@ class AssistantIntegrationTests(unittest.TestCase):
             "Request that Windows lock the workstation",
         )
         popen_mock.assert_not_called()
+
+    def test_telugu_english_application_phrases_use_allowlisted_targets(self) -> None:
+        assistant = Assistant(dry_run=False)
+        cases = (
+            ("Notepad open chey", ExecutionStatus.STARTED),
+            ("Notepad teruvu", ExecutionStatus.STARTED),
+            ("Notepad kholo", ExecutionStatus.STARTED),
+            ("Calculator open chey", ExecutionStatus.DRY_RUN),
+            ("Calculator teruvu", ExecutionStatus.DRY_RUN),
+        )
+        with (
+            patch("tools.windows.executor.os.name", "nt"),
+            patch.object(subprocess, "Popen") as popen_mock,
+        ):
+            for command, expected_status in cases:
+                with self.subTest(command=command):
+                    result = assistant.handle_command(command)
+                    self.assertEqual(result.status, expected_status)
+
+        self.assertEqual(popen_mock.call_count, 3)
+        self.assertTrue(
+            all(
+                call.args == ([NOTEPAD_EXECUTABLE_PATH],)
+                and call.kwargs == {"shell": False}
+                for call in popen_mock.call_args_list
+            )
+        )
 
 
 if __name__ == "__main__":

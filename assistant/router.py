@@ -146,7 +146,7 @@ class IntentRouter:
         re.IGNORECASE,
     )
     _MIXED_OPEN_PATTERN = re.compile(
-        r"^(.+?)\s+(?:open\s+(?:cheyyi|chey|cheyyandi)|తెరువు)\s*[.!?]*$",
+        r"^(.+?)\s+(?:open\s+(?:cheyyi|chey|cheyyandi)|teruvu|kholo|తెరువు)\s*[.!?]*$",
         re.IGNORECASE,
     )
 

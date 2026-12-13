@@ -1,14 +1,31 @@
 """Tests for ANVAYA's tkinter desktop interface logic."""
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from assistant import AssistantResponse
-from app.gui import AnvayaGUI, WINDOW_TITLE, format_result
+from assistant import Assistant, AssistantResponse
+from app.gui import AnvayaGUI, WINDOW_TITLE, _resolve_assistant, format_result
 from tools.windows.executor import ExecutionResult, ExecutionStatus
 
 
 class GuiTests(unittest.TestCase):
+    def test_default_assistant_enables_app_mode_on_native_windows(self) -> None:
+        with patch("app.gui.os.name", "nt"):
+            assistant = _resolve_assistant(None)
+
+        self.assertFalse(assistant._windows_executor.dry_run)
+
+    def test_default_assistant_stays_in_dry_run_mode_on_posix(self) -> None:
+        with patch("app.gui.os.name", "posix"):
+            assistant = _resolve_assistant(None)
+
+        self.assertTrue(assistant._windows_executor.dry_run)
+
+    def test_injected_assistant_is_returned_unchanged(self) -> None:
+        assistant = Assistant(dry_run=True)
+
+        self.assertIs(_resolve_assistant(assistant), assistant)
+
     def test_window_title_is_anvaya_companion_title(self) -> None:
         self.assertEqual(WINDOW_TITLE, "ANVAYA – Your Personal AI Companion")
 

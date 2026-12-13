@@ -1,5 +1,6 @@
 """Lightweight tkinter desktop interface for ANVAYA."""
 
+import os
 import tkinter as tk
 from tkinter import ttk
 
@@ -13,6 +14,13 @@ PANEL = "#1f2937"
 FOREGROUND = "#f9fafb"
 MUTED = "#9ca3af"
 ACCENT = "#38bdf8"
+
+
+def _resolve_assistant(assistant: Assistant | None) -> Assistant:
+    """Use the injected assistant or select safe GUI mode for this platform."""
+    if assistant is not None:
+        return assistant
+    return Assistant(dry_run=os.name != "nt")
 
 
 def format_result(result: AssistantResponse | ExecutionResult) -> str:
@@ -32,7 +40,7 @@ class AnvayaGUI:
 
     def __init__(self, root: tk.Tk, assistant: Assistant | None = None) -> None:
         self.root = root
-        self.assistant = assistant or Assistant()
+        self.assistant = _resolve_assistant(assistant)
         self.root.title(WINDOW_TITLE)
         self.root.configure(bg=BACKGROUND)
         self.root.geometry("760x600")
