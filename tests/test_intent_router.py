@@ -150,6 +150,27 @@ class IntentRouterTests(unittest.TestCase):
                 self.assertEqual(result.intent, IntentType.OPEN_APPLICATION)
                 self.assertEqual(result.parameters["application"], application)
 
+    def test_recognizes_requested_natural_command_variations(self) -> None:
+        examples = (
+            ("Notepad open chey", IntentType.OPEN_APPLICATION, "Notepad"),
+            ("time entha?", IntentType.TELL_TIME, None),
+            ("Calculator open chey", IntentType.OPEN_APPLICATION, "Calculator"),
+            ("VOLUME PENCHU", IntentType.INCREASE_VOLUME, None),
+            ("volume tagginchu", IntentType.DECREASE_VOLUME, None),
+            ("computer lock chey", IntentType.LOCK_PC, None),
+        )
+        for command, expected_intent, expected_application in examples:
+            with self.subTest(command=command):
+                result = self.router.route(command)
+                self.assertEqual(result.intent, expected_intent)
+                if expected_application is None:
+                    self.assertEqual(result.parameters, {})
+                else:
+                    self.assertEqual(
+                        result.parameters,
+                        {"application": expected_application},
+                    )
+
     def test_assistant_exposes_router_without_executing_commands(self) -> None:
         assistant = Assistant()
 

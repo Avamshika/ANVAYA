@@ -104,6 +104,7 @@ class IntentRouter:
                 "lock computer",
                 "pc lock cheyyi",
                 "computer lock cheyyi",
+                "computer lock chey",
                 "system lock cheyyi",
                 "lock this pc",
                 "lock my computer",
